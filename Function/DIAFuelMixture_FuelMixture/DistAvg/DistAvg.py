@@ -5,10 +5,13 @@ def AverageDistance(Distance, Fuel, Kmpl):
     TotalDistance = Distance.iloc[-1]
     TotalDistance = float(TotalDistance)
     print("The total Distance covered:", TotalDistance)
-    for i in Fuel.index:
-        Fuel.iloc[i] = float(Fuel.iloc[i])
-    RemainingFuel = Fuel.iloc[-1]
-    UsedFuel = Fuel.iloc[-1] - Fuel.iloc[1]
+    Fuel = pd.to_numeric(Fuel, errors='coerce')
+    # Missing readings arrive as "-" or "0"
+    Readings = Fuel[Fuel > 0]
+    UsedFuel = Readings.iloc[0] - Readings.iloc[-1] if len(Readings) else 0
+    if UsedFuel <= 0:
+        raise ValueError("No fuel used; distance to empty cannot be estimated")
+    RemainingFuel = Readings.iloc[-1]
     print ("UsedFuel:", UsedFuel)
     Mileage = TotalDistance/UsedFuel
     TimeIndex = 28 #int(input('Enter the Time : '))

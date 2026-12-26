@@ -66,5 +66,5 @@ class TestTraffic(unittest.TestCase):
 if __name__ == '__main__':
     unittest.main()
 
-def plot1(point1, point2, colour, dataset)
-    plt.plot(dataset.loc[:, point1], dataset.loc[:, point2], colour'.')
+def plot1(point1, point2, colour, dataset):
+    plt.plot(dataset.loc[:, point1], dataset.loc[:, point2], colour)
