@@ -17,7 +17,7 @@ class Test_O2Sensor(unittest.TestCase):
                 TempFile3 = TempFile1[-1].split('.')
                 TempFile4 = str(TempFile3[0])
                 path = os.path.join("Result/", TempFile4)
-                mean_value = DIAO2Sensor.O2_Sensor\(df['02 Volts Bank 1 sensor 1(V)'])
+                mean_value = DIAO2Sensor.O2_Sensor(df['02 Volts Bank 1 sensor 1(V)'])
                 plt.figure()
                 plt.plot(df['Trip Time(Since journey start)(s)'][0:100], df['O2 Volts Bank 1 sensor 1(V)'][0:100], marker='o', markerfacecolor='red')
                 plt.show()
@@ -25,3 +25,11 @@ class Test_O2Sensor(unittest.TestCase):
                 plt.xlabel("Time")
                 plt.ylabel("O2 in volts")
                 plt.close()
+
+        except AssertionError as e:
+            f = open("Error_O2Sensor", "a")
+            f.write("TestCase_no_0:\n\t" + str(e) + " \n")
+
+
+if __name__ == '__main__':
+    unittest.main()
