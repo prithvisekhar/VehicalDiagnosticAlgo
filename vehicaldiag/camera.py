@@ -6,6 +6,7 @@ import json
 import math
 import os
 import urllib.request
+import warnings
 from itertools import product
 from pathlib import Path
 
@@ -81,6 +82,10 @@ def sample_frames(path, every=0.5):
             if ok:
                 yield t, frame
                 due = max(due + every, t + every / 2)
+        expected = capture.get(cv2.CAP_PROP_FRAME_COUNT)  # an estimate, so allow some slack
+        if index < 0.95 * expected - 1:
+            warnings.warn(f"the video ended early, after {index} of about {int(expected)} frames; "
+                          "it may be damaged", stacklevel=2)
     finally:
         capture.release()
 
@@ -119,6 +124,14 @@ def _plate_priors():
 _PRIORS = _plate_priors()
 
 
+def _detailed(region):
+    """Whether a region has sharp edges, as lettering does and open sky does not."""
+    if region.size == 0:
+        return False
+    grey = cv2.resize(cv2.cvtColor(region, cv2.COLOR_BGR2GRAY), (64, 32), interpolation=cv2.INTER_AREA)
+    return float((np.abs(np.diff(grey.astype(float), axis=1)) > 30).mean()) >= 0.05
+
+
 def _plates_in(net, image):
     """Plate boxes in an image of PLATE_INPUT size."""
     net.setInput(cv2.dnn.blobFromImage(image))
@@ -131,8 +144,9 @@ def _plates_in(net, image):
         corners = prior[:2] + row[[4, 5, 6, 7, 10, 11, 12, 13]].reshape(4, 2) * 0.1 * prior[2:]
         x1, y1 = corners.min(axis=0)
         x2, y2 = corners.max(axis=0)
-        # the model also fires on open sky, with boxes no plate could fill
-        if x2 - x1 <= PLATE_INPUT[0] / 2 and y2 - y1 <= PLATE_INPUT[1] / 3:
+        # The model draws loose boxes round close plates, and huge ones on open sky.
+        small = x2 - x1 <= PLATE_INPUT[0] / 2 and y2 - y1 <= PLATE_INPUT[1] / 3
+        if small or _detailed(image[max(int(y1), 0):max(int(y2), 0), max(int(x1), 0):max(int(x2), 0)]):
             boxes.append((float(x1), float(y1), float(x2), float(y2)))
     return boxes
 
@@ -146,23 +160,25 @@ def _starts(length, tile):
 
 
 def find_plates(net, frame):
-    """Plate boxes from tiles of the frame at native and doubled size, and from the whole frame."""
-    height, width = frame.shape[:2]
+    """Plate boxes, searched in tiles of the frame at several sizes.
+
+    Doubling finds plates too small to see at native size. Halving, until the frame fits one tile,
+    shows close plates to the model at sizes it can find.
+    """
     tile_w, tile_h = PLATE_INPUT
-    boxes = []
-    for scale in (1, 2):  # doubling finds plates too small to see at native size
+    boxes, scale = [], 2.0
+    while True:
         image = frame if scale == 1 else cv2.resize(frame, None, fx=scale, fy=scale)
-        for y, x in product(_starts(height * scale, tile_h), _starts(width * scale, tile_w)):
+        height, width = image.shape[:2]
+        for y, x in product(_starts(height, tile_h), _starts(width, tile_w)):
             tile = image[y:y + tile_h, x:x + tile_w]
             tile = cv2.copyMakeBorder(tile, 0, tile_h - tile.shape[0], 0, tile_w - tile.shape[1],
                                       cv2.BORDER_CONSTANT)
             boxes += [((x1 + x) / scale, (y1 + y) / scale, (x2 + x) / scale, (y2 + y) / scale)
                       for x1, y1, x2, y2 in _plates_in(net, tile)]
-    if width > tile_w or height > tile_h:
-        sx, sy = width / tile_w, height / tile_h
-        boxes += [(x1 * sx, y1 * sy, x2 * sx, y2 * sy)
-                  for x1, y1, x2, y2 in _plates_in(net, cv2.resize(frame, PLATE_INPUT))]
-    return [tuple(round(v) for v in box) for box in boxes]
+        if scale <= 1 and width <= tile_w and height <= tile_h:
+            return [tuple(round(v) for v in box) for box in boxes]
+        scale /= 2
 
 
 def pixelate(frame, boxes, pad=0.2):
@@ -194,46 +210,55 @@ def _number(value):
     return None if pd.isna(value) else float(value)
 
 
+def _check_output(out):
+    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+        raise ValueError(f"the output must be a new or empty folder: {out}")
+
+
 def run(video, out, find_potholes, find_private, log=None, offset=0.0, every=0.5):
     """Writes blurred pothole frames and evidence.json into `out`, which must be new or empty."""
     out = Path(out)
-    if out.exists() and any(out.iterdir()):
-        raise ValueError(f"the output folder must be empty: {out}")
+    _check_output(out)
     jolts = None if log is None else detect_jolts(log)
-    sightings, frames = [], []
+    sightings, last = [], 0.0
     for t, frame in sample_frames(video, every):
-        if jolts is not None and not any(match_jolts(jolts["t"], [t], offset)):
+        last = t
+        seen = round(t, 2)
+        if jolts is not None and not any(match_jolts(jolts["t"], [seen], offset)):
             continue  # no jolt this frame could show, so there is nothing to look for
         potholes = find_potholes(frame)
         if not potholes:
             continue
-        # blurred straight away, so no unblurred frame is ever held for writing
         ok, jpeg = cv2.imencode(".jpg", pixelate(frame, find_private(frame)))
         if not ok:
             raise ValueError("could not encode a frame")
-        frames.append(jpeg)
-        sightings.append({"image": f"{t:09.2f}.jpg", "seconds_into_video": round(t, 2),
+        name = f"{t:09.2f}.jpg"
+        out.mkdir(parents=True, exist_ok=True)
+        (out / name).write_bytes(jpeg.tobytes())
+        sightings.append({"image": name, "seconds_into_video": seen,
                           "potholes": [{"score": round(s, 3), "box": list(b)} for s, b in potholes]})
     evidence = {"sightings": sightings}
     if jolts is not None:
         matches = match_jolts(jolts["t"], [s["seconds_into_video"] for s in sightings], offset)
+        # a jolt the video covers has a moment in [0, last] that could have shown it
+        evidence["jolts_during_video"] = sum(
+            any(match_jolts([t], [min(max(t - offset, 0.0), last)], offset)) for t in jolts["t"])
         evidence["jolts"] = [
             {"seconds_into_ride": round(float(j.t), 2), "severity": j.severity, "score": int(j.score),
              "lat": _number(j.lat), "lon": _number(j.lon),
              "images": [sightings[i]["image"] for i in match]}
             for j, match in zip(jolts.itertuples(index=False), matches)]
     out.mkdir(parents=True, exist_ok=True)
-    for sighting, jpeg in zip(evidence["sightings"], frames):
-        (out / sighting["image"]).write_bytes(jpeg.tobytes())
     (out / "evidence.json").write_text(json.dumps(evidence), encoding="utf-8")
     return evidence
 
 
 def load_detectors(folder):
     """(find_potholes, find_private) backed by the models in `folder`."""
-    pothole, face, plate = (str(path) for path in fetch_models(folder).values())
+    # loaded from memory: OpenCV cannot open model paths with non-English characters on Windows
+    pothole, face, plate = (np.fromfile(path, np.uint8) for path in fetch_models(folder).values())
     pothole_net = cv2.dnn.readNetFromONNX(pothole)
-    face_detector = cv2.FaceDetectorYN.create(face, "", (320, 320), FACE_SCORE)
+    face_detector = cv2.FaceDetectorYN.create("onnx", face, np.empty(0, np.uint8), (320, 320), FACE_SCORE)
     plate_net = cv2.dnn.readNetFromONNX(plate)
     return (lambda frame: detect_potholes(pothole_net, frame),
             lambda frame: find_faces(face_detector, frame) + find_plates(plate_net, frame))
@@ -253,11 +278,18 @@ def main(argv=None):
     if not args.every > 0:
         parser.error("--every must be more than 0")
     try:
+        _check_output(Path(args.output))
         log = None if args.log is None else pd.read_csv(args.log)
         evidence = run(args.video, args.output, *load_detectors(args.models),
                        log=log, offset=args.offset, every=args.every)
-    except (ValueError, OSError) as error:
+    except (ValueError, OSError, cv2.error) as error:
         parser.error(str(error))
+    if "jolts" in evidence:
+        total, during = len(evidence["jolts"]), evidence["jolts_during_video"]
+        matched = sum(bool(jolt["images"]) for jolt in evidence["jolts"])
+        print(f"{total} jolts in the log, {during} while the video was running, {matched} with a frame.")
+        if total and not during:
+            print("No jolt falls within the video: check --offset.")
     print(f"{len(evidence['sightings'])} frames written to {args.output}. "
           "Look at each one before sharing it: blurring can miss faces and number plates.")
 

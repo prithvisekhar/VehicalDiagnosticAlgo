@@ -18,7 +18,7 @@ python -m vehicaldiag.camera ride.mp4 -o evidence --log ride.csv --offset 12
 
 `--offset` is how many seconds after the start of the accelerometer log the video starts. The output folder gets one JPEG for each sampled frame where the model saw a pothole up to 4 s before a jolt, plus `evidence.json` with each jolt's severity and location. Without `--log`, every frame with a pothole is saved. Everything runs on your computer; the first run downloads about 112 MB of models.
 
-Before you share anything: faces and number plates are pixelated automatically, but **the detectors miss some** (the plate model was trained on Chinese plates), so look at every image yourself. **The pothole model is weak on Indian roads: in our test it found 8% of labelled potholes and 25% of its detections were right**, so treat an empty result as "not seen", not "no pothole". See [the benchmark](benchmarks/camera.md).
+Before you share anything: faces and number plates are pixelated automatically, but **the detectors miss some** (the plate model was trained on Chinese plates), so look at every image yourself. Large patches of scenery are often pixelated too. **The pothole model is weak on Indian roads: in our test it found 8% of labelled potholes and 25% of its detections were right**, so treat an empty result as "not seen", not "no pothole". See [the benchmark](benchmarks/camera.md).
 
 ## Status
 

@@ -15,7 +15,7 @@
 - Frames are decoded in order and kept in memory; only blurred evidence frames are written.
 - Matching is by time: the camera sees a pothole before the wheel reaches it, so a jolt matches a sighting `-0.5 s` to `+4 s` after it. `--offset` is the video start in seconds after the log start. Location comes from the jolt, because video files carry no per-frame GPS.
 - With `--log`, only frames matched to a jolt are saved.
-- Blur is coarse pixelation of padded boxes. Plates are searched in tiles at native and doubled size as well as the whole frame, and detections too large to be a plate are dropped.
+- Blur is coarse pixelation of padded boxes. Plates are searched in tiles at several sizes; large detections are kept only if they have sharp detail inside.
 
 ## Tasks (test first)
 

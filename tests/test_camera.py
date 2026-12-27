@@ -82,7 +82,7 @@ def test_a_confident_plate_prior_decodes_to_its_box():
     for column, corner in ((4, (-1, -1)), (6, (1, -1)), (10, (1, 1)), (12, (-1, 1))):
         loc[0, column:column + 2] = np.array(corner) * 5.0  # half the prior size once scaled by 0.1
     plates = camera.find_plates(Net(loc, conf, iou), np.zeros((240, 320, 3), np.uint8))
-    assert plates[0] == (-1, -1, 9, 9)  # prior 0 is 10 px square, centred at (4, 4)
+    assert (-1, -1, 9, 9) in plates  # prior 0 is 10 px square, centred at (4, 4)
 
 
 def test_a_large_frame_is_searched_for_plates_in_tiles():
@@ -165,3 +165,72 @@ def test_small_plates_are_also_searched_for_in_an_enlarged_frame():
     plates = camera.find_plates(Net(loc, conf, iou), np.zeros((240, 320, 3), np.uint8))
     # a hit in the doubled frame comes back at half size in frame pixels
     assert any(x2 - x1 <= 5 for x1, _, x2, _ in plates)
+
+
+def one_small_box():
+    loc, conf, iou = np.zeros((4385, 14), np.float32), np.zeros((4385, 2), np.float32), np.zeros((4385, 1), np.float32)
+    conf[0, 1] = iou[0, 0] = 1.0
+    for column, corner in ((4, (-1, -1)), (6, (1, -1)), (10, (1, 1)), (12, (-1, 1))):
+        loc[0, column:column + 2] = np.array(corner) * 5.0
+    return Net(loc, conf, iou)
+
+
+@pytest.mark.parametrize("size", [(1080, 1920), (3840, 2160)])
+def test_close_plates_are_searched_for_in_shrunken_frames(size):
+    plates = camera.find_plates(one_small_box(), np.zeros((size[1], size[0], 3), np.uint8))
+    # the 10 px hit covers 80 px or more of the frame when the frame was shrunk eightfold
+    assert any(x2 - x1 >= 80 for x1, _, x2, _ in plates)
+
+
+def test_a_video_that_ends_early_is_reported(tmp_path):
+    whole = video(tmp_path / "a.avi", frames=100, size=(320, 240)).read_bytes()
+    short = tmp_path / "short.avi"
+    short.write_bytes(whole[:len(whole) // 3])
+    with pytest.warns(UserWarning, match="ended early"):
+        list(camera.sample_frames(short))
+
+
+def test_evidence_counts_the_jolts_the_video_covers(tmp_path):
+    for offset, during in ((0.0, 1), (500.0, 0)):
+        evidence = camera.run(video(tmp_path / "a.avi", frames=100), tmp_path / str(during), log=ride_log([5.0]),
+                              offset=offset, find_potholes=lambda f: [], find_private=lambda f: [])
+        assert evidence["jolts_during_video"] == during
+
+
+def test_every_saved_image_belongs_to_a_jolt(tmp_path):
+    log = ride_log([5.0])
+    jolt = camera.detect_jolts(log)["t"][0]
+    # the frame at 0.0333 s is just inside the window before rounding and just outside after
+    evidence = camera.run(video(tmp_path / "a.avi", fps=30), tmp_path / "out", log=log, every=1 / 30,
+                          offset=jolt - 4.032, find_potholes=lambda f: [(0.9, (0, 0, 8, 8))],
+                          find_private=lambda f: [])
+    assert {s["image"] for s in evidence["sightings"]} == set(evidence["jolts"][0]["images"])
+
+
+def test_a_file_as_output_is_rejected_before_any_download(tmp_path):
+    (tmp_path / "out").write_text("x")
+    with pytest.raises(SystemExit):
+        camera.main([str(video(tmp_path / "a.avi")), "-o", str(tmp_path / "out"),
+                     "--models", str(tmp_path / "models")])
+    assert not (tmp_path / "models").exists()
+
+
+def test_frames_are_on_disk_before_the_video_is_finished(tmp_path):
+    out = tmp_path / "out"
+    saved = []
+
+    def find_potholes(frame):
+        saved.append(len(list(out.glob("*.jpg"))))
+        return [(0.9, (0, 0, 8, 8))]
+
+    camera.run(video(tmp_path / "a.avi"), out, find_potholes=find_potholes, find_private=lambda f: [])
+    assert saved == [0, 1, 2, 3]
+
+
+def test_a_large_detection_with_detail_inside_is_kept():
+    net = one_small_box()
+    for column, corner in ((4, (-1, -1)), (6, (1, -1)), (10, (1, 1)), (12, (-1, 1))):
+        net.outputs[0][0, column:column + 2] = np.array(corner) * 100.0
+    frame = np.zeros((240, 320, 3), np.uint8)
+    frame[:, ::12] = 255  # lettering-like edges
+    assert any(x2 - x1 >= 200 for x1, _, x2, _ in camera.find_plates(net, frame))
