@@ -173,6 +173,8 @@ def main(argv=None):
     parser.add_argument("log", help="CSV with t, ax, ay, az and optionally lat, lon, speed")
     parser.add_argument("-o", "--output", required=True, help="GeoJSON file to write")
     args = parser.parse_args(argv)
+    if not args.output.lower().endswith((".geojson", ".json")):
+        parser.error("the output file must end in .geojson or .json")
     try:
         found = detect_jolts(pd.read_csv(args.log))
     except (ValueError, OSError) as error:

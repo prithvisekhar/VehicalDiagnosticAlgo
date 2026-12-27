@@ -144,3 +144,12 @@ def test_impossible_coordinates_are_not_written(lat, lon):
     log = ride()
     log.loc[log["lat"].notna(), ["lat", "lon"]] = [lat, lon]
     assert jolts.to_geojson(jolts.detect_jolts(log))["features"] == []
+
+
+def test_command_line_will_not_overwrite_the_recording(tmp_path):
+    source = tmp_path / "ride.csv"
+    ride().to_csv(source, index=False)
+    before = source.read_bytes()
+    with pytest.raises(SystemExit):
+        jolts.main([str(source), "-o", str(source)])
+    assert source.read_bytes() == before
