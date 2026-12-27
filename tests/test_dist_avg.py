@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 
-import DistAvg
+from vehicaldiag import fuel as DistAvg
 
 
 def test_distances_are_not_negative():
