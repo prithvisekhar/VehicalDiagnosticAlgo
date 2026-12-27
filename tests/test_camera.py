@@ -133,8 +133,9 @@ def test_with_a_log_only_frames_matched_to_a_jolt_are_saved(tmp_path):
 
 def test_run_will_not_write_into_a_folder_that_has_files(tmp_path):
     (tmp_path / "keep.txt").write_text("x")
+    ride = video(tmp_path / "a.avi")
     with pytest.raises(ValueError, match="empty"):
-        camera.run(video(tmp_path / "a.avi"), tmp_path, find_potholes=lambda f: [], find_private=lambda f: [])
+        camera.run(ride, tmp_path, find_potholes=lambda f: [], find_private=lambda f: [])
 
 
 def test_a_model_with_the_wrong_hash_is_rejected_and_not_kept(tmp_path, monkeypatch):
@@ -209,9 +210,9 @@ def test_every_saved_image_belongs_to_a_jolt(tmp_path):
 
 def test_a_file_as_output_is_rejected_before_any_download(tmp_path):
     (tmp_path / "out").write_text("x")
+    arguments = [str(video(tmp_path / "a.avi")), "-o", str(tmp_path / "out"), "--models", str(tmp_path / "models")]
     with pytest.raises(SystemExit):
-        camera.main([str(video(tmp_path / "a.avi")), "-o", str(tmp_path / "out"),
-                     "--models", str(tmp_path / "models")])
+        camera.main(arguments)
     assert not (tmp_path / "models").exists()
 
 

@@ -121,7 +121,8 @@ def speed(net, find_private, frames):
                 writer.write(sized[i // 30 % len(sized)])
             writer.release()
             start = time.perf_counter()
-            sum(1 for _ in camera.sample_frames(path))
+            for _ in camera.sample_frames(path):
+                pass  # only the decoding time matters
             decode = (time.perf_counter() - start) / 10 * 1000
         potholes = _milliseconds(lambda f: camera.detect_potholes(net, f), sized)
         private = _milliseconds(find_private, sized)
