@@ -1,7 +1,12 @@
-"""Function checks the load on the engine and returns it as overloaded or not."""
+# ABOUTME: Engine load and coolant temperature analysis of a trip log.
+# ABOUTME: Missing readings count as 0, except coolant temperature which is ignored.
 
 import numpy as np
 import pandas as pd
+
+
+def _numbers(values):
+    return pd.to_numeric(values, errors='coerce').astype(float)
 
 
 def LoadAnalysis(EngineLoad, EngineRPM, VehicleSpeed, TripTime):
@@ -21,10 +26,13 @@ def LoadAnalysis(EngineLoad, EngineRPM, VehicleSpeed, TripTime):
     CounterOverload = []
     TempCounterOverload = 0
 
-    for i in EngineLoad.index:
-        EngineLoad[i] = float(EngineLoad[i])
-        EngineRPM[i] = float(EngineRPM[i])
+    if len(EngineLoad) == 0:
+        raise ValueError("empty log: no engine readings")
 
+    EngineLoad, EngineRPM, VehicleSpeed = (
+        _numbers(v).fillna(0.0) for v in (EngineLoad, EngineRPM, VehicleSpeed))
+
+    for i in EngineLoad.index:
         if MaxLoad < EngineLoad[i]:
             MaxLoad = EngineLoad[i]
 
@@ -35,11 +43,6 @@ def LoadAnalysis(EngineLoad, EngineRPM, VehicleSpeed, TripTime):
     RPMThreshold = 0.5 * MaxRPM
 
     for i in EngineRPM.index:
-        if VehicleSpeed[i] == '-':
-            VehicleSpeed[i] = '0';
-        if TripTime[i] == '-':
-            TripTime[i] = '0';
-
         if (EngineLoad[i] < LoadThreshold):
             # Checking whether vehicle speed is less than expected speed
             TempEngineLoadLess.append([EngineLoad[i], i])
@@ -57,13 +60,12 @@ def LoadAnalysis(EngineLoad, EngineRPM, VehicleSpeed, TripTime):
         # Checking whether engine load and engine rpm are less than threshold
         CounterOverload.append(TempCounterOverload)
 
-        VehicleSpeed[i] = float(VehicleSpeed[i])
-
-        ExpectedSpeed.append(
+        Expected = (
             0.4 * (EngineRPM[i] * 60 * 3.14 * 2 * TyreSize * 25.4 *
                    0.000001) / (GearRatio * AxleRatio))
+        ExpectedSpeed.append(Expected)
 
-        if (VehicleSpeed[i] < ExpectedSpeed[i]):
+        if (VehicleSpeed[i] < Expected):
             # Checking whether vehicle speed is less than expected speed
             TempVehicleSpeedLess.append([VehicleSpeed[i], i])
         else:
@@ -104,15 +106,15 @@ def Coolant(CoolantTemperatureC, EngineLoad, TripTime):
     # Reference form internet safe state 190F to 220F
     HighestTemperatureC = 220.0
 
-    CoolantTemperatureC_np = np.asarray(CoolantTemperatureC)
-    CoolantTemperatureC_np = CoolantTemperatureC_np.astype(float)
+    if len(CoolantTemperatureC) == 0:
+        raise ValueError("empty log: no coolant readings")
+
+    CoolantTemperatureC_np = np.asarray(_numbers(CoolantTemperatureC))
     CoolantTemperatureF_np = (CoolantTemperatureC_np * (9 / 5)) + 32
 
-    EngineLoad_np = np.asarray(EngineLoad)
-    EngineLoad_np = EngineLoad_np.astype(float)
+    EngineLoad_np = np.asarray(_numbers(EngineLoad).fillna(0.0))
 
-    TripTime_np = np.asarray(TripTime)
-    TripTime_np = TripTime_np.astype(int)
+    TripTime_np = np.asarray(_numbers(TripTime).fillna(0.0)).astype(int)
 
     EngineLoadThreshold = 0.50 * max(EngineLoad_np)
     TripTimeThreshold = 0.50 * max(TripTime_np)
