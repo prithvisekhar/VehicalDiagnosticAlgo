@@ -129,3 +129,7 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+
+# IDE settings and coverage reports
+.idea/
+htmlcov/
