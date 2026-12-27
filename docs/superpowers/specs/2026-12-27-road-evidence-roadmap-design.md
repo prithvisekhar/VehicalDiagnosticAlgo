@@ -70,10 +70,10 @@ Each phase is shippable and gets its own implementation plan after approval.
 
 | Phase | Work | Done when |
 |---|---|---|
-| 0 Foundation | Licence; Python 3.12 and current pins (#32); pure functions and `pyproject.toml` (#35); #36 | `pip install .` works and CI passes on the new versions |
-| 1 Jolts | Read high-rate (50 Hz or more) phone logs; port the adaptive detector with attribution; labelled ride data; keep OBD 1 Hz logs for engine features only | Precision and recall reported on a labelled ride |
-| 2 Camera | ONNX pothole model; sample frames in memory; match to jolts by time and GPS; blur faces and plates | Benchmark of frames per second and accuracy, committed |
-| 3 Public | Browser demo on GitHub Pages; GeoJSON export; user-reviewed complaint draft | A new person gets a report from a sample file with no install |
+| 0 Foundation | Licence (#42); Python 3.12 and current pins (#32); pure functions and `pyproject.toml` (#35); #36 | `pip install .` works and CI passes on the new versions |
+| 1 Jolts (#43) | Read high-rate (50 Hz or more) phone logs; port the adaptive detector with attribution; labelled ride data; keep OBD 1 Hz logs for engine features only | Precision and recall reported on a labelled ride |
+| 2 Camera (#44, #45, #46) | ONNX pothole model; sample frames in memory; match to jolts by time and GPS; blur faces and plates | Benchmark of frames per second and accuracy, committed |
+| 3 Public (#47) | Browser demo on GitHub Pages; GeoJSON export; user-reviewed complaint draft | A new person gets a report from a sample file with no install |
 
 Note on speed: no timing has been measured yet. Candidate wins to benchmark are reading video
 sequentially instead of seeking and writing a JPEG per sampled frame (`Function/Traffic/Frames.py`),
