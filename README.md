@@ -1,6 +1,6 @@
 ## Find potholes in a ride recording
 
-Record your phone's accelerometer at 50 Hz or more with any sensor logger, save it as CSV with the columns
+Install the package first (see Install). Mount the phone or hold it still, then record its accelerometer at 50 Hz or more with any sensor logger, save it as CSV with the columns
 `t` (seconds), `ax`, `ay`, `az` (m/s^2, gravity included) and optionally `lat`, `lon`, `speed` (m/s), then run:
 
 ```bash

@@ -1,7 +1,8 @@
 # ABOUTME: Finds road jolts in a high-rate phone accelerometer log and exports them as GeoJSON.
 # ABOUTME: The detector is a port of ImpactDetector.kt; see the notice below.
 #
-# Detection logic and thresholds ported from aieduservices/dear-gormint-android:
+# Detection logic and thresholds ported from aieduservices/dear-gormint-android. The gravity
+# estimate differs: the app uses a causal low-pass, this uses a centred 2 s mean.
 # Copyright (c) 2026 AiEdu Services and Dear Gormint contributors
 #
 # Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
@@ -56,21 +57,40 @@ class _Noise:
         return max(floor, self.mean + NOISE_MULTIPLIER * math.sqrt(max(self.variance, 0.01)))
 
 
+def _fixes(log):
+    """GPS fixes with plausible coordinates, whether or not they share rows with the accelerometer."""
+    fixes = log.dropna(subset=["t", "lat", "lon"])
+    fixes = fixes[(fixes["lat"].abs() <= 90) & (fixes["lon"].abs() <= 180)
+                  & ((fixes["lat"] != 0) | (fixes["lon"] != 0))]
+    fixes = fixes[["t", "lat", "lon", "speed"]].sort_values("t")
+    # loggers write a negative speed when they do not know it
+    return fixes.assign(speed=fixes["speed"].where(fixes["speed"] >= 0), fix_t=fixes["t"])
+
+
 def _prepare(log):
+    log = log.rename(columns=lambda c: str(c).strip().lower())
     missing = [c for c in ("t", "ax", "ay", "az") if c not in log.columns]
     if missing:
         raise ValueError(f"missing column(s): {', '.join(missing)}")
     log = log.reindex(columns=["t", "ax", "ay", "az", "lat", "lon", "speed"])
-    log = log.apply(pd.to_numeric, errors="coerce")
-    log = log.dropna(subset=["t", "ax", "ay", "az"]).sort_values("t").reset_index(drop=True)
-    step = log["t"].diff()
-    step = step[step > 0].median()
-    if not step < 0.1:
-        raise ValueError("jolt detection needs a log of at least 10 Hz (50 Hz or more recommended)")
-    magnitude = np.sqrt((log[["ax", "ay", "az"]] ** 2).sum(axis=1)).median()
+    log = log.apply(pd.to_numeric, errors="coerce").replace([np.inf, -np.inf], np.nan).astype(float)
+    if log["t"].count() < 2:
+        raise ValueError("t must be the time in seconds, written as a number")
+
+    accel = log[["t", "ax", "ay", "az"]].dropna().groupby("t", as_index=False).mean()
+    step = accel["t"].diff().median()
+    if step >= 5:
+        raise ValueError("t looks like milliseconds; it must be in seconds")
+    if not step <= 0.025:
+        raise ValueError("jolt detection needs accelerometer samples at 50 Hz or more")
+    if step < 0.008:
+        # the detector was tuned near 100 Hz, so average faster logs down to that
+        accel = accel.groupby(np.floor(accel["t"] / 0.01)).mean().reset_index(drop=True)
+        step = accel["t"].diff().median()
+    magnitude = np.sqrt((accel[["ax", "ay", "az"]] ** 2).sum(axis=1)).median()
     if not 7.0 < magnitude < 13.0:
         raise ValueError("ax, ay, az must be in m/s^2 with gravity included")
-    return log, step
+    return pd.merge_asof(accel, _fixes(log), on="t", direction="backward"), step
 
 
 def _vertical(log, step):
@@ -84,14 +104,15 @@ def _vertical(log, step):
 def detect_jolts(log):
     """One row per jolt, with the columns in COLUMNS. t is seconds since the start of the log."""
     log, step = _prepare(log)
-    times = (log["t"] - log["t"].iloc[0]).to_numpy()
+    start = log["t"].iloc[0]
+    times = (log["t"] - start).to_numpy()
     accel_noise, jerk_noise = _Noise(), _Noise()
     previous_time, filtered, last_event = None, 0.0, -math.inf
     fix_time, lat, lon, speed = math.nan, math.nan, math.nan, math.nan
     found = []
     for t, vertical, row in zip(times, _vertical(log, step), log.itertuples(index=False)):
-        if not math.isnan(row.lat) and not math.isnan(row.lon):
-            fix_time, lat, lon, speed = t, row.lat, row.lon, row.speed
+        if not math.isnan(row.fix_t):
+            fix_time, lat, lon, speed = row.fix_t - start, row.lat, row.lon, row.speed
         dt = math.inf if previous_time is None else t - previous_time
         previous_time = t
         if not 0.002 < dt < 0.1:

@@ -51,7 +51,7 @@ def test_log_without_gps_still_detects():
 
 
 def test_one_hertz_log_is_rejected():
-    with pytest.raises(ValueError, match="10 Hz"):
+    with pytest.raises(ValueError, match="50 Hz"):
         jolts.detect_jolts(ride(rate=1, seconds=60, spikes=()))
 
 
@@ -85,3 +85,62 @@ def test_command_line_writes_geojson(tmp_path):
     ride().to_csv(tmp_path / "ride.csv", index=False)
     jolts.main([str(tmp_path / "ride.csv"), "-o", str(tmp_path / "out.geojson")])
     assert len(json.loads((tmp_path / "out.geojson").read_text())["features"]) == 2
+
+
+def split_rows(log):
+    """Sensor rows and GPS rows interleaved, as when two logger files are joined."""
+    gps = log.dropna(subset=["lat"])[["t", "lat", "lon", "speed"]]
+    return pd.concat([log[["t", "ax", "ay", "az"]], gps]).sort_values("t", kind="stable")
+
+
+def test_gps_on_its_own_rows_is_used():
+    assert list(jolts.detect_jolts(split_rows(ride()))["lat"].round(4)) == [12.9005, 12.9008]
+    assert jolts.detect_jolts(split_rows(ride(speed=0.0))).empty
+
+
+def test_unknown_speed_does_not_count_as_standing_still():
+    assert len(jolts.detect_jolts(ride(speed=-1.0))) == 2
+
+
+@pytest.mark.parametrize("rate", [50, 500, 1000])
+def test_common_sample_rates_find_both_jolts(rate):
+    assert len(jolts.detect_jolts(ride(rate=rate))) == 2
+
+
+def test_too_slow_to_be_reliable_is_rejected():
+    with pytest.raises(ValueError, match="50 Hz"):
+        jolts.detect_jolts(ride(rate=20))
+
+
+def test_repeated_timestamps_do_not_lose_jolts():
+    log = ride()
+    log["t"] = np.floor(log["t"] * 50 + 1e-6) / 50
+    assert len(jolts.detect_jolts(log)) == 2
+
+
+def test_millisecond_times_are_explained():
+    log = ride()
+    log["t"] *= 1000
+    with pytest.raises(ValueError, match="milliseconds"):
+        jolts.detect_jolts(log)
+
+
+def test_unreadable_times_are_explained():
+    log = ride()
+    log["t"] = "2026-12-27T10:00:00"
+    with pytest.raises(ValueError, match="seconds"):
+        jolts.detect_jolts(log)
+
+
+def test_untidy_headers_and_bad_values_are_tolerated():
+    log = ride()
+    log.loc[10, "az"] = np.inf
+    log.columns = [f" {c.upper()}" for c in log.columns]
+    assert len(jolts.detect_jolts(log)) == 2
+
+
+@pytest.mark.parametrize("lat,lon", [(0.0, 0.0), (200.0, 77.6)])
+def test_impossible_coordinates_are_not_written(lat, lon):
+    log = ride()
+    log.loc[log["lat"].notna(), ["lat", "lon"]] = [lat, lon]
+    assert jolts.to_geojson(jolts.detect_jolts(log))["features"] == []
