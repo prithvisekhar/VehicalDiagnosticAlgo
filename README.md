@@ -1,3 +1,14 @@
+## Find potholes in a ride recording
+
+Install the package first (see Install). Mount the phone or hold it still, then record its accelerometer at 50 Hz or more with any sensor logger, save it as CSV with the columns
+`t` (seconds), `ax`, `ay`, `az` (m/s^2, gravity included) and optionally `lat`, `lon`, `speed` (m/s), then run:
+
+```bash
+python -m vehicaldiag.jolts ride.csv -o jolts.geojson
+```
+
+The GeoJSON holds only the jolt points, not your route. It has not yet been checked against a labelled real ride.
+
 ## Status
 
 [![Tests](https://github.com/prithvisekhar/VehicalDiagnosticAlgo/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/prithvisekhar/VehicalDiagnosticAlgo/actions/workflows/ci.yml)
