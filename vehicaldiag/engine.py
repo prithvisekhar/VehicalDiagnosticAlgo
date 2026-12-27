@@ -9,6 +9,11 @@ def _numbers(values):
     return pd.to_numeric(values, errors='coerce').astype(float)
 
 
+def _require_readings(name, values):
+    if _numbers(values).isna().all():
+        raise ValueError(f"no readings in the {name} column")
+
+
 def LoadAnalysis(EngineLoad, EngineRPM, VehicleSpeed, TripTime):
     GearRatio = 1.5
     AxleRatio = 4
@@ -28,6 +33,9 @@ def LoadAnalysis(EngineLoad, EngineRPM, VehicleSpeed, TripTime):
 
     if len(EngineLoad) == 0:
         raise ValueError("empty log: no engine readings")
+    for name, values in (("engine load", EngineLoad), ("engine RPM", EngineRPM),
+                         ("vehicle speed", VehicleSpeed)):
+        _require_readings(name, values)
 
     EngineLoad, EngineRPM, VehicleSpeed = (
         _numbers(v).fillna(0.0) for v in (EngineLoad, EngineRPM, VehicleSpeed))
@@ -108,6 +116,8 @@ def Coolant(CoolantTemperatureC, EngineLoad, TripTime):
 
     if len(CoolantTemperatureC) == 0:
         raise ValueError("empty log: no coolant readings")
+    _require_readings("coolant temperature", CoolantTemperatureC)
+    _require_readings("engine load", EngineLoad)
 
     CoolantTemperatureC_np = np.asarray(_numbers(CoolantTemperatureC))
     CoolantTemperatureF_np = (CoolantTemperatureC_np * (9 / 5)) + 32

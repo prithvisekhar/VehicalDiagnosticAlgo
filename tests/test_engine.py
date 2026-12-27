@@ -28,3 +28,19 @@ def test_missing_coolant_temperature_changes_nothing():
 def test_empty_log_is_rejected(fn, n):
     with pytest.raises(ValueError, match="empty"):
         fn(*[pd.Series([], dtype=str)] * n)
+
+
+@pytest.mark.parametrize("column", [0, 1, 2])
+def test_load_analysis_rejects_a_column_with_no_readings(column):
+    values = [pd.Series([10, 100]), pd.Series([0, 4000]), pd.Series([0, 10]), pd.Series([0, 1])]
+    values[column] = pd.Series(["-", "-"])
+    with pytest.raises(ValueError, match="no readings"):
+        LoadAnalysis(*values)
+
+
+@pytest.mark.parametrize("column", [0, 1])
+def test_coolant_rejects_a_column_with_no_readings(column):
+    values = [pd.Series([90, 95]), pd.Series([10, 20]), pd.Series([0, 10])]
+    values[column] = pd.Series(["-", "-"])
+    with pytest.raises(ValueError, match="no readings"):
+        Coolant(*values)
