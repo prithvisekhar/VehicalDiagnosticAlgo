@@ -1,7 +1,7 @@
 import pandas as pd
 import numpy as np
 import gmplot
-from Turning import check_turn, quality_turn
+from vehicaldiag.turns import check_turn, quality_turn
 
 data = pd.read_csv('data//14-Aug-2021-4.csv')
 # print(data[' Bearing'])
