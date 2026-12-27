@@ -1,6 +1,6 @@
 # Road evidence roadmap
 
-Status: **Proposed** - needs PSP's approval before any implementation. Date: 2026-12-27.
+Status: **Approved** by PSP (approach B, MIT licence). Date: 2026-12-27. Phase 0 plan: `docs/superpowers/plans/2026-12-27-phase0-foundation.md`.
 
 ## Intent
 
@@ -86,12 +86,14 @@ loading models once, and vectorising per-row loops.
 - Browsers generally stop motion sensing when the screen is off, so the browser demo analyses recordings
   and does not record rides. (Unverified on current phones; test in Phase 3.)
 
+## Decided
+
+Approach B. Licence: MIT (#42, PR #49).
+
 ## Open questions for PSP
 
-1. Approach A, B or C?
-2. Licence: MIT (matches the two upstream projects) or Apache-2.0?
-3. Can you record a labelled ride with a high-rate sensor logger? Phase 1 depends on it.
-4. Is InfraTrackADAS (#35) still a consumer? It shapes the Phase 0 package interface.
+1. Can you record a labelled ride with a high-rate sensor logger? Phase 1 depends on it.
+2. Is InfraTrackADAS (#35) still a consumer? Phase 0 keeps the existing function signatures until told otherwise.
 
 ## Left to the builder
 
