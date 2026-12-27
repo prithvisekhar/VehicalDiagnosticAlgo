@@ -1,5 +1,5 @@
 import unittest
-import DIASpeedVoilation
+from vehicaldiag import speed as DIASpeedVoilation
 import pandas as pd
 import matplotlib.pyplot as plt
 import os

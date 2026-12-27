@@ -4,5 +4,5 @@ import sys
 from pathlib import Path
 
 FUNCTION = Path(__file__).resolve().parents[1] / "Function"
-for folder in ("DIAFuelMixture_FuelMixture/DistAvg", "Traffic_traffic", "Driving analysis"):
+for folder in ("Driving analysis",):
     sys.path.insert(0, str(FUNCTION / folder))

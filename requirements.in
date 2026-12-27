@@ -1,0 +1,10 @@
+# Direct dependencies for development and CI. After editing, regenerate the lock:
+#   uv pip compile requirements.in --universal --python-version 3.12 --generate-hashes -o requirements.txt
+numpy==2.5.5
+pandas==3.1.2
+scipy==1.18.1
+matplotlib==3.11.2
+pytest==9.2.0
+ruff==0.17.8
+setuptools
+urllib3>=2.6.3 # pinned by Snyk to avoid a vulnerability

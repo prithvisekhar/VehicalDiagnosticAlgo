@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vehicaldiag"
+version = "0.1.0"
+description = "Vehicle and road analysis from OBD-II and phone sensor logs"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["numpy>=2.5", "pandas>=3.1", "scipy>=1.18"]
+
+[tool.setuptools]
+packages = ["vehicaldiag"]

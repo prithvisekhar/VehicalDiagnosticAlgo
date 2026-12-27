@@ -1,4 +1,26 @@
+# ABOUTME: Fuel mixture classification and distance-to-empty estimate.
+# ABOUTME: Missing readings are skipped.
 import pandas as pd
+
+
+def Fuel_Mixture(O2_Volts):
+    volts = pd.to_numeric(O2_Volts, errors='coerce').dropna()
+    TempLean = []
+    TempRich = []
+    TempNrml = []
+
+    for i, value in volts.items():
+        if value <= 0.1:
+            TempLean.append([value, i])
+        elif value >= 0.9:
+            TempRich.append([value, i])
+        else:
+            TempNrml.append([value, i])
+    Lean = pd.DataFrame(data=TempLean, columns=['O2_Volts', 'Index'])
+    Rich = pd.DataFrame(data=TempRich, columns=['O2_Volts', 'Index'])
+    Nrml = pd.DataFrame(data=TempNrml, columns=['O2_Volts', 'Index'])
+    return Lean, Rich, Nrml
+
 
 def AverageDistance(Distance, Fuel, Kmpl):
     ExpectedDistance = []
