@@ -16,9 +16,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - run: |
-          pip install --only-binary :all: matplotlib==3.11.2 numpy==2.4.6 pandas==3.1.2 pytest==9.2.0 ruff==0.17.8
+          pip install --only-binary :all: -r requirements.txt setuptools
+          pip install --no-deps --no-build-isolation -e .
       # Notebooks are not linted; get_ipython comes from an exported notebook script.
       - run: ruff check --select E9,F63,F7,F82 --exclude "*.ipynb" --config "builtins=['get_ipython']" .
       - run: pytest tests
