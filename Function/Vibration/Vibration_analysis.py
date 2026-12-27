@@ -1,5 +1,5 @@
 import pandas as pd
-from FFT import convert_to_freq_domain
+from vehicaldiag.vibration import convert_to_freq_domain
 from plot import fft_grpah
 
 data = pd.read_csv('02-Jan-2020.csv')

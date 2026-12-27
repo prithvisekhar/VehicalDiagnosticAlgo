@@ -6,5 +6,5 @@ ports:
     onOpen: open-preview
 
 tasks:
-  - init: pip3 install -r requirements.txt
+  - init: pip3 install -r requirements.txt && pip3 install -e .
 

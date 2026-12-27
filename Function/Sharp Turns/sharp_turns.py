@@ -1,6 +1,6 @@
 import pandas as pd
 import numpy as np
-from Turning import check_turn, quality_turn
+from vehicaldiag.turns import check_turn, quality_turn
 
 data = pd.read_csv('XUV.csv')
 # print(data[' Bearing'])

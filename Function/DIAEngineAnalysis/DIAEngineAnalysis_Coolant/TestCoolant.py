@@ -3,10 +3,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import os
 import numpy as np
-from importlib.machinery import SourceFileLoader
-
-DIAEngineAnalysis = SourceFileLoader("Coolant",
-                                     "../DIAEngineAnalysis.py").load_module()
+from vehicaldiag import engine as DIAEngineAnalysis
 
 
 class TestCoolant_Temperature(unittest.TestCase):

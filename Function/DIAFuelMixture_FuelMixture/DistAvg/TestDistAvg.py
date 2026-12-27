@@ -1,5 +1,5 @@
 import unittest
-import DistAvg
+from vehicaldiag import fuel as DistAvg
 import pandas as pd
 import matplotlib.pyplot as plt
 import os

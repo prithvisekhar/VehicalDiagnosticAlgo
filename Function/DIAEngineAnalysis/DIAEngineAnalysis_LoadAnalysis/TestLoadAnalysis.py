@@ -3,10 +3,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import numpy as np
 import os
-from importlib.machinery import SourceFileLoader
-
-DIAEngineAnalysis = SourceFileLoader("LoadAnalysis",
-                                     "../DIAEngineAnalysis.py").load_module()
+from vehicaldiag import engine as DIAEngineAnalysis
 
 
 class TestLoad_Analysis(unittest.TestCase):
@@ -31,7 +28,7 @@ class TestLoad_Analysis(unittest.TestCase):
                     df["Engine RPM(rpm)"].replace(to_replace="-", value="0"),
                     df['Speed (GPS)(km/h)'].replace(to_replace="-", value="0"),
                     df['Trip Time(Since journey start)(s)'])
-                TempEngineLoad1 = df["Engine Load(%)"].replace('-', value = 0)
+                TempEngineLoad1 = pd.to_numeric(df["Engine Load(%)"], errors='coerce').fillna(0)
                 plt.figure(1)
                 plt.plot(TempEngineLoad1, marker='o', label='Engine Load')
                 plt.plot(EngineLoadLess['Index'],
@@ -49,7 +46,7 @@ class TestLoad_Analysis(unittest.TestCase):
                 plt.savefig(path + "/Engine_Load.png")
                 plt.close()
                 plt.figure(2)
-                TempSpeed = df['Speed (GPS)(km/h)'].replace('-', value = 0)
+                TempSpeed = pd.to_numeric(df['Speed (GPS)(km/h)'], errors='coerce').fillna(0)
                 plt.plot(TempSpeed, marker='o', label='Speed')
                 plt.plot(ExpectedSpeed, label='Expected Speed *0.4')
                 plt.plot(VehicleSpeedLess['Index'],
@@ -63,7 +60,7 @@ class TestLoad_Analysis(unittest.TestCase):
                 plt.savefig(path + "/Vehicle_Speed" + '.png')
                 plt.close()
 
-                TempEngineRPM1 = df["Engine RPM(rpm)"].replace('-', value = 0)
+                TempEngineRPM1 = pd.to_numeric(df["Engine RPM(rpm)"], errors='coerce').fillna(0)
                 plt.figure(3)
                 plt.plot(TempEngineRPM1, marker='o', label='Engine RPM')
                 plt.plot(EngineRPMLess['Index'],
