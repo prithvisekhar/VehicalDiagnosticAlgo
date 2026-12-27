@@ -10,6 +10,22 @@
 
 #### Website of the Project - [Link](https://prithvisekhar.github.io/VehicalDiagnosticAlgo/)
 
+## Install
+
+Needs Python 3.12 or newer. From a clone of this repository:
+
+```bash
+pip install .
+```
+
+```python
+import pandas as pd
+from vehicaldiag.speed import SpeedVoilation
+
+df = pd.read_csv("Datasets/Dataset-1.csv")
+print(SpeedVoilation(df["Speed (GPS)(km/h)"], df[" Latitude"], df[" Longitude"], 20))
+```
+
 
 <img src = "readme_images/Picture1.png" width=400>
 
