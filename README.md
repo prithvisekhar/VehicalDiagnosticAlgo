@@ -63,10 +63,12 @@ Occupant safety and allied services: Occupant health analysis can be useful to u
 Features implemented:
 <img src = "readme_images/Picture7.png" width=400>
 
+## License
 
+The source code written for this project is released under the [MIT License](LICENSE).
 
+The licence does not cover:
 
-
-
-
-
+- data, images, videos and documents (for example the CSV logs, `Datasets/` and the media under `Function/Lane detection/`)
+- `Function/Object detection/`, which keeps [its own MIT licence](Function/Object%20detection/LICENSE) (Arun Ponnusamy)
+- other third-party material, which stays under its authors' terms
