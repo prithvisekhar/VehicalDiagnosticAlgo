@@ -1,0 +1,4 @@
+# Training only, not needed to run vehicaldiag. Install with:
+#   uv pip install -r training/requirements.in --torch-backend=auto
+rfdetr[train,onnx]==1.14.1
+opencv-python-headless==5.1.0.95
