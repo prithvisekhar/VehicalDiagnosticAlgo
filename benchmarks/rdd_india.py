@@ -19,7 +19,7 @@ INDIA = "data/RDD2022/India/train/"
 # Class ids are the position here. Potholes are 0, the only id the current detector emits.
 CLASSES = ("pothole", "longitudinal crack", "transverse crack", "alligator crack")
 CODES = {"D40": 0, "D00": 1, "D10": 2, "D20": 3}
-NEAR_DUPLICATE = 0.95  # correlation of grey thumbnails
+NEAR_DUPLICATE = 0.975  # correlation of grey thumbnails; lower values chain unrelated road views
 
 
 def _download(name, folder):

@@ -67,7 +67,7 @@ The riskiest step is getting a trained model back into OpenCV, so it goes first,
 - `python training/prepare.py DATA` writes `train/`, `valid/`, `test/`, each with `_annotations.coco.json` with the four categories. Images without damage stay in, with no annotations.
 
 - [ ] Failing tests: the same name always lands in the same split; two copies of one image (one slightly brightened) land together; an out-of-bounds box is clipped and an inverted one dropped; the COCO file lists an image with no damage; each D-code maps to its class id and other codes are ignored.
-- [ ] Implement. Group by correlation of 32x32 grey thumbnails of 0.95 or more; look at 20 grouped pairs and adjust the threshold if they are not duplicates.
+- [ ] Implement. Group by correlation of 32x32 grey thumbnails of 0.975 or more (0.95 chained 998 unrelated images); look at 20 grouped pairs and adjust the threshold if they are not duplicates.
 - [ ] Run the tests. Expected: all pass.
 - [ ] Change the benchmark to score the `test` split, rerun it on the current model, and put the new baseline in `benchmarks/camera.md` with the image and box counts.
 - [ ] Commit.
