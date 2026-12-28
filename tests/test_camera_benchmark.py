@@ -8,7 +8,7 @@ import pytest
 pytest.importorskip("cv2")
 
 _benchmark = runpy.run_path(str(Path(__file__).parents[1] / "benchmarks" / "camera_benchmark.py"))
-score, labelled_potholes = _benchmark["score"], _benchmark["labelled_potholes"]
+score = _benchmark["score"]
 
 
 def test_precision_recall_and_ap50_count_each_labelled_box_once():
@@ -22,12 +22,3 @@ def test_precision_recall_and_ap50_count_each_labelled_box_once():
 def test_a_box_that_overlaps_less_than_half_is_a_miss():
     result = score([[(0.9, (0, 0, 10, 4))]], [[(0, 0, 10, 10)]], threshold=0.45)
     assert (result["precision"], result["recall"], result["ap50"]) == (0.0, 0.0, 0.0)
-
-
-def test_only_d40_boxes_count_as_potholes(tmp_path):
-    box = "<bndbox><xmin>{}</xmin><ymin>2</ymin><xmax>30</xmax><ymax>40.5</ymax></bndbox>"
-    path = tmp_path / "a.xml"
-    path.write_text("<annotation>" + "".join(
-        f"<object><name>{name}</name>{box.format(x)}</object>"
-        for name, x in (("D44", 1), ("D40", 10), ("D00", 3))) + "</annotation>", encoding="utf-8")
-    assert labelled_potholes(path) == [(10.0, 2.0, 30.0, 40.5)]

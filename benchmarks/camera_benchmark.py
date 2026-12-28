@@ -1,27 +1,22 @@
-# ABOUTME: Measures pothole detection accuracy on RDD2022 India images and speed per stage.
-# ABOUTME: Run: python benchmarks/camera_benchmark.py DATA_FOLDER  (downloads about 1800 images).
+# ABOUTME: Measures pothole detection accuracy on the RDD2022 India test split and speed per stage.
+# ABOUTME: Run: python benchmarks/camera_benchmark.py DATA_FOLDER  (downloads about 7100 images).
 import argparse
 import json
 import platform
 import statistics
+import sys
 import tempfile
 import time
-import urllib.request
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from xml.etree import ElementTree
 
 import cv2
 import numpy as np
 
 from vehicaldiag import camera
 
-# CC BY 4.0 copy of RDD2022 that keeps the original Pascal VOC damage codes. It holds 7144 of
-# the 7706 annotated India images.
-REPO = "datasets/FelipeS09/urmind-rdd2022"
-REVISION = "d9f37c430d051ea0f217e79a6588e969ef014f95"
-INDIA = "data/RDD2022/India/train/"
-EVERY = 4  # every 4th image, which keeps the natural share of pothole-free images
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import rdd_india  # noqa: E402
 
 
 def _overlap(a, b):
@@ -57,47 +52,6 @@ def score(found, truth, threshold):
     correct = sum(hits[:count])
     return {"threshold": threshold, "precision": float(correct / count) if count else 0.0,
             "recall": float(correct / total) if total else 0.0, "ap50": ap}
-
-
-def _download(name, folder):
-    path = folder / name
-    if path.exists():
-        return path
-    path.parent.mkdir(parents=True, exist_ok=True)
-    url = f"https://huggingface.co/{REPO}/resolve/{REVISION}/{name}"
-    for attempt in range(12):
-        try:
-            with urllib.request.urlopen(url, timeout=60) as response:
-                data = response.read()
-            break
-        except OSError:
-            if attempt == 11:
-                raise
-            time.sleep(30)
-    part = path.with_name(path.name + ".part")
-    part.write_bytes(data)
-    part.replace(path)
-    return path
-
-
-def india_images(folder):
-    with urllib.request.urlopen(f"https://huggingface.co/api/{REPO}/revision/{REVISION}", timeout=60) as r:
-        names = [entry["rfilename"] for entry in json.load(r)["siblings"]]
-    images = sorted(n for n in names if n.startswith(INDIA + "images/") and n.endswith(".jpg"))[::EVERY]
-    root = folder.resolve()
-    for name in images:  # the names come from the server
-        if not (folder / name).resolve().is_relative_to(root):
-            raise ValueError(f"unsafe file name: {name}")
-    labels = [n.replace("/images/", "/annotations/xmls/").removesuffix(".jpg") + ".xml" for n in images]
-    with ThreadPoolExecutor(8) as pool:
-        files = list(pool.map(lambda n: _download(n, folder), images + labels))
-    return files[:len(images)], files[len(images):]
-
-
-def labelled_potholes(path):
-    return [tuple(float(item.findtext(f"bndbox/{side}")) for side in ("xmin", "ymin", "xmax", "ymax"))
-            for item in ElementTree.parse(path).getroot().iter("object")
-            if item.findtext("name") == "D40"]
 
 
 def _milliseconds(function, frames):
@@ -143,7 +97,9 @@ def main(argv=None):
     parser.add_argument("data", type=Path, help="folder for the downloaded images")
     parser.add_argument("--models", type=Path, default=Path.home() / ".cache" / "vehicaldiag")
     args = parser.parse_args(argv)
-    images, labels = india_images(args.data)
+    pairs = rdd_india.download_india(args.data)
+    split = rdd_india.split_groups([image for image, _ in pairs])
+    images, labels = zip(*(p for p in pairs if split[p[0].name] == "test"))
     pothole_path = camera.fetch_models(args.models)["pothole_rfdetr_nano_v4_r1.onnx"]
     net = cv2.dnn.readNetFromONNX(str(pothole_path))
     _, find_private = camera.load_detectors(args.models)
@@ -151,7 +107,7 @@ def main(argv=None):
     for image, label in zip(images, labels):
         frame = cv2.imread(str(image))
         found.append(camera.detect_potholes(net, frame, threshold=0.01))
-        truth.append(labelled_potholes(label))
+        truth.append(rdd_india.labelled_potholes(label))
         if truth[-1] and len(sample) < 20:
             sample.append(frame)
     print(json.dumps({
