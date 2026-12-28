@@ -1,19 +1,19 @@
 # Camera pothole benchmark
 
-Measured 2026-12-27 with `python benchmarks/camera_benchmark.py DATA_FOLDER`.
+Accuracy measured 2026-12-28, speed 2026-12-27, with `python benchmarks/camera_benchmark.py DATA_FOLDER`.
 
 ## Accuracy
 
-Model: `pothole_rfdetr_nano_v4_r1` (RF-DETR nano, Apache-2.0). Images: every 4th annotated India image in an [XML copy of RDD2022](https://huggingface.co/datasets/FelipeS09/urmind-rdd2022) (CC BY 4.0): 1,786 images, 369 with potholes, 754 boxes labelled D40. A detection counts when it overlaps a labelled box by at least 50%.
+Model: `pothole_rfdetr_nano_v4_r1` (RF-DETR nano, Apache-2.0). Images: the test part of the fixed 70/10/20 split of the annotated India images in an [XML copy of RDD2022](https://huggingface.co/datasets/FelipeS09/urmind-rdd2022) (CC BY 4.0): 1,437 images, 297 with potholes, 591 boxes labelled D40. A detection counts when it overlaps a labelled box by at least 50%. Near-duplicate photos are kept in one part of the split (`benchmarks/rdd_india.py`).
 
 | Score threshold | Precision | Recall |
 |---|---|---|
-| 0.20 | 0.18 | 0.12 |
-| 0.30 | 0.23 | 0.11 |
-| 0.45 (default) | 0.25 | 0.08 |
-| 0.60 | 0.36 | 0.07 |
+| 0.20 | 0.14 | 0.10 |
+| 0.30 | 0.18 | 0.09 |
+| 0.45 (default) | 0.22 | 0.07 |
+| 0.60 | 0.31 | 0.06 |
 
-AP50: 0.06.
+AP50: 0.055.
 
 **This is too weak to rely on for Indian roads.** Lowering the threshold barely helps.
 
